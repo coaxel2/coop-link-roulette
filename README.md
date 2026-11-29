@@ -1,3 +1,29 @@
+<h1 align="center">Coop Link Roulette</h1>
+
+<p align="center">The randomizer of <a href="https://github.com/coaxel2/coop-link-releases">Coop Link</a>: two players get the very same randomized Pokémon game, so they can play a randomized run together online.</p>
+
+**Coop Link Roulette is a fork of the [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) 4.6.1**
+by Ajarmar, itself based on the Universal Pokemon Randomizer by Dabomstew. All credit for the randomizer goes to them.
+It stays under the same licence, the GNU GPL v3 (see `LICENSE.txt`).
+
+What Coop Link Roulette adds: `coop-link/CoopRando.java`, a small command line front end that builds the
+settings from a short option list and imposes the seed, so both players build the same ROM, and that
+computes the level caps per badge for the Soul Link and level cap mods.
+
+```
+javac --release 8 -cp PokeRandoZX.jar -d out coop-link/CoopRando.java
+jar cf CoopRando.jar -C out .
+java -cp PokeRandoZX.jar:CoopRando.jar CoopRando --in <rom> --out <rom> --seed <n> --opts starters,wild,trainers
+```
+
+No game, ROM or save is included or distributed. You need your own legally dumped games.
+Coop Link is a fan project, not affiliated with or endorsed by Nintendo, Game Freak or The Pokémon Company.
+
+> **FR** : Coop Link Roulette est le randomiseur de Coop Link, un fork d'Universal Pokemon Randomizer ZX 4.6.1
+> sous licence GPL v3. Les deux joueurs obtiennent exactement le même jeu randomisé.
+
+<hr>
+
 Universal Pokemon Randomizer ZX by Ajarmar
 
 With significant contributions from darkeye, cleartonic
