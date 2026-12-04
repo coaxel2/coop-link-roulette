@@ -307,16 +307,90 @@ public class CoopRando {
     //   HeartGold and SoulSilver: the 8 Johto leaders, then with 8 badges the higher of Lance and
     //     the weakest Kanto leader (the Kanto gyms come in any order: with 8 + k badges, the cap
     //     is the (k+1)-th weakest), then with 16 badges Red (UBER).  17 values.
+    // The highest level among the trainers carrying this tag (UPR's Game Boy tags have no "-LEADER":
+    // a gym's tag is shared by its trainers, whose strongest Pokemon is the leader's), -1 when none.
+    static int tagMax(List<Trainer> trainers, String tag) {
+        int best = -1;
+        for (Trainer t : trainers) {
+            if (t == null || !tag.equals(t.tag) || t.pokemon == null) continue;
+            best = Math.max(best, ace(t));
+        }
+        return best;
+    }
+
+    static int needMax(List<Trainer> trainers, String tag) {
+        int v = tagMax(trainers, tag);
+        if (v <= 0) throw new IllegalStateException("no trainer tagged " + tag);
+        return v;
+    }
+
+    // Red, Blue and Yellow (generation 1): the 8 gym leaders, then with 8 badges the strongest of the
+    // Elite Four and of the League's rival (the champion).
+    // Gold, Silver and Crystal (generation 2): the 8 Johto leaders, then with 8 badges the higher of the
+    // champion and the weakest Kanto leader, the other Kanto leaders by strength, then Red (UBER): 17 values,
+    // as HeartGold and SoulSilver.  The badges counted by the games are the two bytes' bits together.
+    static List<Integer> gbCaps(List<Trainer> trainers, int gen) {
+        List<Integer> out = new ArrayList<>();
+        for (int g = 1; g <= 8; g++) out.add(needMax(trainers, "GYM" + g));
+        if (gen == 1) {
+            int top = 0;
+            for (int e = 1; e <= 4; e++) top = Math.max(top, needMax(trainers, "ELITE" + e));
+            for (int k = 0; k < 3; k++) top = Math.max(top, Math.max(0, tagMax(trainers, "RIVAL8-" + k)));
+            out.add(top);
+        } else {
+            List<Integer> kanto = new ArrayList<>();
+            for (int g = 9; g <= 16; g++) kanto.add(needMax(trainers, "GYM" + g));
+            Collections.sort(kanto);
+            out.add(Math.max(needMax(trainers, "CHAMPION"), kanto.get(0)));
+            out.addAll(kanto.subList(1, kanto.size()));
+            out.add(needMax(trainers, "UBER"));
+        }
+        for (int i = 1; i < out.size(); i++) out.set(i, Math.max(out.get(i), out.get(i - 1)));
+        return out;
+    }
+
+    // Sun and Moon: the four kahunas' grand trials (tags ELITE1 to ELITE4, the lowest ace of each: the
+    // Elite Four rematches carry the same tags), then Professor Kukui, the champion (RIVAL2-0 to 2).
+    static List<Integer> sunMoonCaps(List<Trainer> trainers) {
+        List<Integer> out = new ArrayList<>();
+        for (int k = 1; k <= 4; k++) out.add(need(trainers, "ELITE" + k));
+        int kukui = 0;
+        for (int k = 0; k < 3; k++) kukui = Math.max(kukui, Math.max(0, tagMax(trainers, "RIVAL2-" + k)));
+        if (kukui <= 0) throw new IllegalStateException("no trainer tagged RIVAL2");
+        out.add(kukui);
+        for (int i = 1; i < out.size(); i++) out.set(i, Math.max(out.get(i), out.get(i - 1)));
+        return out;
+    }
+
+    // X, Y, Omega Ruby and Alpha Sapphire: the League's champion (Diantha, Steven).  Omega Ruby and
+    // Alpha Sapphire also tag Steven's earlier and later battles CHAMPION: only the trainer class
+    // "Champion", the lowest (the League's first battle).
+    static int champion6(List<Trainer> trainers) {
+        int best = -1;
+        for (Trainer t : trainers) {
+            if (t == null || !"CHAMPION".equals(t.tag) || t.pokemon == null || t.pokemon.isEmpty()) continue;
+            if (t.fullDisplayName == null || !t.fullDisplayName.startsWith("Champion ")) continue;
+            int a = ace(t);
+            if (best < 0 || a < best) best = a;
+        }
+        if (best <= 0) throw new IllegalStateException("no trainer tagged CHAMPION");
+        return best;
+    }
+
     static List<Integer> caps(RomHandler rom, int trainerLevels) {
         List<Integer> out = new ArrayList<>();
         int gen = rom.generationOfPokemon();
         String code = rom.getROMCode();
+        if (gen == 7 && (code.contains("-BND") || code.contains("-BNE"))) {
+            return sunMoonCaps(rom.getTrainers());
+        }
         if (gen == 7) {
             for (int v : USUM_CAPS) out.add(Math.min(100, (int) Math.round(v * (1 + trainerLevels / 100.0))));
             return out;
         }
-        if (gen < 3 || gen > 5) throw new IllegalStateException("level caps: generations 3 to 5 and Ultra Sun / Ultra Moon only");
+        if (gen < 1 || gen > 6) throw new IllegalStateException("level caps: generations 1 to 6, Sun, Moon, Ultra Sun and Ultra Moon only");
         List<Trainer> trainers = rom.getTrainers();
+        if (gen <= 2) return gbCaps(trainers, gen);
         boolean bw1 = gen == 5 && (code.startsWith("IRB") || code.startsWith("IRA"));
         boolean hgss = gen == 4 && (code.startsWith("IPK") || code.startsWith("IPG"));
         for (int g = 1; g <= 8; g++) {
@@ -332,7 +406,7 @@ public class CoopRando {
             out.addAll(kanto.subList(1, kanto.size()));
             out.add(need(trainers, "UBER"));
         } else {
-            out.add(need(trainers, bw1 ? "UBER" : "CHAMPION"));
+            out.add(gen == 6 ? champion6(trainers) : need(trainers, bw1 ? "UBER" : "CHAMPION"));
         }
         // Never down: a cap lower than the one before would take EXP away.
         for (int i = 1; i < out.size(); i++) out.set(i, Math.max(out.get(i), out.get(i - 1)));
